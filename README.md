@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Quper FinOps Arcade — "Spin the Cloud"
 
-## Getting Started
+Exhibition lucky-draw game for the Quper booth. Visitors check in, spin a FinOps wheel, see a cloud-cost scenario, and are entered into the lucky draw. Built with Next.js (App Router) + TypeScript. Single screen, works on the booth display and on phones (down to 360px).
 
-First, run the development server:
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev     # http://localhost:3000
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Where things are
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Path | What |
+| --- | --- |
+| `src/components/Game.tsx` | The whole screen and game flow (check-in → pass → spin → result → auto-reset) |
+| `src/components/WheelX.tsx` | Canvas wheel (spin physics, motion blur, pegs, labels) |
+| `src/components/Aurora.tsx` | Ordered-dither background from the Quper flyer |
+| `src/components/Pass.tsx` | Tilting player pass |
+| `src/lib/scenarios.ts` | The 8 wheel slices: copy, stats, "How Quper helps", tips |
+| `src/lib/sfx.ts` | All sound (generated in the browser, no audio files) |
+| `src/app/globals.css` | All styles |
+| `src/lib/api.ts` | **The backend contract** (see below) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Backend contract (`src/lib/api.ts`)
 
-## Learn More
+The UI only talks to these endpoints. Today they run against a `localStorage` mock so the front end works standalone.
 
-To learn more about Next.js, take a look at the following resources:
+```
+POST /api/check-in   { name, phone }
+  200 { ok: true,  playerId }
+  409 { ok: false, reason: "duplicate" }   // one entry per contact number
+  422 { ok: false, reason: "invalid" }
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+POST /api/spin       { playerId }
+  200 { segmentId: 0-7, entryNumber }      // server picks the slice and records the draw entry
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+GET  /api/stats      -> { playersToday }   // shown in the header
+GET  /api/entries    -> { entries: [...] } // admin only (for a draw screen)
+```
 
-## Deploy on Vercel
+To go live: implement the routes, set `NEXT_PUBLIC_USE_MOCK_API=false`, and delete the mock at the bottom of `api.ts`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- The QR code in the header encodes the address the page is opened on. Open the app on the real hosted URL (or the machine's LAN address) so phones can reach it.
+- Sound starts after the first tap (browser autoplay rules). Spin duration is `SPIN_MS` in `src/lib/sfx.ts`.
+- Brand assets are in `public/brand` (Quper wordmark and Q mark).
